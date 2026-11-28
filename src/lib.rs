@@ -1,9 +1,12 @@
 pub mod adapters;
 pub mod cli;
 pub mod config;
+pub mod daemon;
 pub mod error;
+pub mod ipc;
 pub mod model;
 pub mod privacy;
 pub mod runtime;
 pub mod scratchpad;
 pub mod store;
+pub mod testutil;

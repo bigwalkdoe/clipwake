@@ -49,15 +49,76 @@ pub struct ClearArgs {
     pub scratchpads: bool,
 }
 
-pub fn run(cli: Cli) -> anyhow::Result<()> {
+pub async fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
-        Command::Daemon => anyhow::bail!("daemon not implemented in Milestone 1 yet"),
+        Command::Daemon => run_daemon().await,
         Command::Mcp => anyhow::bail!("MCP bridge not implemented in Milestone 1; planned for Milestone 2"),
-        Command::Status => anyhow::bail!("status not implemented yet"),
+        Command::Status => run_status().await,
         Command::Pad(PadArgs { command }) => match command {
             PadCommand::Push { name } => push_pad(&name),
         },
-        Command::Clear(_) => anyhow::bail!("clear not implemented yet"),
+        Command::Clear(args) => run_clear(args).await,
+    }
+}
+
+async fn run_daemon() -> anyhow::Result<()> {
+    let config = crate::config::Config::load(crate::runtime::default_config_path())?;
+    let socket = socket_path();
+    let store = open_daemon_store(&config)?;
+    let daemon = crate::daemon::Daemon::new(config, store, socket);
+    daemon.run().await
+}
+
+async fn run_status() -> anyhow::Result<()> {
+    let socket = socket_path();
+    let resp = crate::ipc::client::status(&socket).await?;
+    println!("backend: {}", resp.capabilities.backend);
+    println!("clipboard: {}", resp.store.clipboard_count);
+    println!("windows: {}", resp.store.window_count);
+    println!("scratchpads: {}", resp.store.scratchpad_count);
+    println!("memory_bytes: {}", resp.store.memory_bytes);
+    if let Some(w) = resp.current_window {
+        println!("current_window: {} - {}", w.app_name, w.window_title);
+    }
+    if let Some(c) = resp.latest_clipboard {
+        let preview = c.content.as_deref().unwrap_or("[no content]");
+        let preview = preview.chars().take(80).collect::<String>();
+        println!("latest_clipboard: {} ({})", preview, c.mime_type);
+    }
+    Ok(())
+}
+
+async fn run_clear(args: ClearArgs) -> anyhow::Result<()> {
+    let socket = socket_path();
+    let scope = if args.clipboard {
+        crate::model::ClearScope::Clipboard
+    } else if args.windows {
+        crate::model::ClearScope::Windows
+    } else if args.scratchpads {
+        crate::model::ClearScope::Scratchpads
+    } else {
+        crate::model::ClearScope::All
+    };
+    crate::ipc::client::clear(&socket, scope).await?;
+    println!("cleared {:?}", scope);
+    Ok(())
+}
+
+fn socket_path() -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("CLIPWAKE_SOCKET") {
+        return std::path::PathBuf::from(p);
+    }
+    crate::runtime::socket_path().unwrap_or_else(crate::daemon::default_socket_path)
+}
+
+fn open_daemon_store(config: &crate::config::Config) -> anyhow::Result<crate::store::sqlite::SqliteStore> {
+    match config.storage.mode {
+        crate::config::StorageMode::Memory => crate::store::sqlite::SqliteStore::open_memory(),
+        crate::config::StorageMode::EphemeralSqlite => {
+            let dir = crate::runtime::data_dir().ok_or_else(|| anyhow::anyhow!("no data dir"))?;
+            std::fs::create_dir_all(&dir)?;
+            crate::store::sqlite::SqliteStore::open_path(&dir.join("clipwake.db"))
+        }
     }
 }
 
