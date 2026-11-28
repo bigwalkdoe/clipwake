@@ -378,8 +378,46 @@ impl SqliteStore {
         })
     }
 
-    pub fn enforce_retention(&self, _now: DateTime<Utc>, _cfg: &crate::config::Config) -> Result<()> {
-        // Implemented fully in Task 4; keep interface present.
+    pub fn enforce_clipboard_limit(&self, max_items: usize) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            r#"DELETE FROM clipboard_items WHERE id IN (
+                SELECT id FROM clipboard_items ORDER BY timestamp DESC LIMIT -1 OFFSET ?1
+            )"#,
+            params![max_items as i64],
+        )?;
+        conn.execute(
+            r#"DELETE FROM clipboard_fts WHERE id NOT IN (SELECT id FROM clipboard_items)"#,
+            [],
+        )?;
+        Ok(())
+    }
+
+    pub fn enforce_retention(&self, now: DateTime<Utc>, cfg: &crate::config::Config) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        let cutoff = (now - chrono::Duration::minutes(cfg.storage.ttl_minutes as i64)).to_rfc3339();
+        conn.execute("DELETE FROM clipboard_items WHERE timestamp < ?1", params![cutoff])?;
+        conn.execute("DELETE FROM clipboard_fts WHERE id NOT IN (SELECT id FROM clipboard_items)", [])?;
+        conn.execute("DELETE FROM window_events WHERE focused_at < ?1", params![cutoff])?;
+        conn.execute("DELETE FROM window_fts WHERE id NOT IN (SELECT id FROM window_events)", [])?;
+        let scratch_cutoff = (now - chrono::Duration::hours(cfg.scratchpad.auto_expire_hours as i64)).to_rfc3339();
+        conn.execute("DELETE FROM scratchpads WHERE updated_at < ?1", params![scratch_cutoff])?;
+        conn.execute("DELETE FROM scratchpad_fts WHERE name NOT IN (SELECT name FROM scratchpads)", [])?;
+        drop(conn);
+        self.enforce_clipboard_limit(cfg.storage.max_clipboard_items)?;
+        self.enforce_window_limit(cfg.window_tracker.max_trail_length)?;
+        Ok(())
+    }
+
+    pub fn enforce_window_limit(&self, max_items: usize) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            r#"DELETE FROM window_events WHERE id IN (
+                SELECT id FROM window_events ORDER BY focused_at DESC LIMIT -1 OFFSET ?1
+            )"#,
+            params![max_items as i64],
+        )?;
+        conn.execute("DELETE FROM window_fts WHERE id NOT IN (SELECT id FROM window_events)", [])?;
         Ok(())
     }
 }
