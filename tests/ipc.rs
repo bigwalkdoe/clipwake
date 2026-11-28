@@ -18,3 +18,14 @@ async fn missing_daemon_returns_actionable_error() {
         .to_string();
     assert!(err.contains("cw daemon"));
 }
+
+#[tokio::test]
+async fn scratchpad_ipc_round_trip() {
+    let rt = clipwake::testutil::start_test_daemon().await;
+    clipwake::ipc::client::write_scratchpad(&rt.socket, "notes", "hello").await.unwrap();
+    let pad = clipwake::ipc::client::get_scratchpad(&rt.socket, "notes").await.unwrap().unwrap();
+    assert_eq!(pad.name, "notes");
+    assert_eq!(pad.content, "hello");
+    let pads = clipwake::ipc::client::list_scratchpads(&rt.socket).await.unwrap();
+    assert!(pads.iter().any(|p| p.name == "notes"));
+}

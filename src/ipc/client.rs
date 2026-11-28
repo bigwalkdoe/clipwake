@@ -59,3 +59,28 @@ pub async fn inject_test_clipboard(
     )
     .await
 }
+
+pub async fn write_scratchpad(socket: &Path, name: &str, content: &str) -> Result<serde_json::Value> {
+    send_request(
+        socket,
+        &IpcRequest::WriteScratchpad {
+            name: name.to_string(),
+            content: content.to_string(),
+        },
+    )
+    .await
+}
+
+pub async fn get_scratchpad(socket: &Path, name: &str) -> Result<Option<crate::model::Scratchpad>> {
+    send_request(
+        socket,
+        &IpcRequest::GetScratchpad {
+            name: name.to_string(),
+        },
+    )
+    .await
+}
+
+pub async fn list_scratchpads(socket: &Path) -> Result<Vec<crate::model::Scratchpad>> {
+    send_request(socket, &IpcRequest::ListScratchpads).await
+}
