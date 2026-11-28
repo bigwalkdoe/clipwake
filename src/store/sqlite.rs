@@ -278,6 +278,13 @@ impl SqliteStore {
         rows.collect::<std::result::Result<Vec<_>, _>>().map_err(Into::into)
     }
 
+    pub fn delete_scratchpad(&self, name: &str) -> Result<()> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("DELETE FROM scratchpads WHERE name = ?1", params![name])?;
+        conn.execute("DELETE FROM scratchpad_fts WHERE name = ?1", params![name])?;
+        Ok(())
+    }
+
     pub fn search(&self, query: &str, source_type: SourceType, _since_minutes: u64) -> Result<Vec<SearchHit>> {
         let mut hits = Vec::new();
         let conn = self.conn.lock().unwrap();

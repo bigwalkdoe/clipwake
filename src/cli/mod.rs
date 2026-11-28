@@ -55,8 +55,45 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Mcp => anyhow::bail!("MCP bridge not implemented in Milestone 1; planned for Milestone 2"),
         Command::Status => anyhow::bail!("status not implemented yet"),
         Command::Pad(PadArgs { command }) => match command {
-            PadCommand::Push { .. } => anyhow::bail!("pad push not implemented yet"),
+            PadCommand::Push { name } => push_pad(&name),
         },
         Command::Clear(_) => anyhow::bail!("clear not implemented yet"),
     }
+}
+
+fn push_pad(name: &str) -> anyhow::Result<()> {
+    if !is_valid_pad_name(name) {
+        anyhow::bail!("invalid scratchpad name '{name}': use only [A-Za-z0-9-]");
+    }
+    let dir = scratchpad_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    let mut content = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut content)?;
+    let path = dir.join(format!("{name}.md"));
+    let tmp = dir.join(format!(".{name}.md.tmp"));
+    std::fs::write(&tmp, content.as_bytes())?;
+    std::fs::rename(&tmp, &path)?;
+    Ok(())
+}
+
+fn is_valid_pad_name(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+fn scratchpad_dir() -> anyhow::Result<std::path::PathBuf> {
+    if let Ok(dir) = std::env::var("CLIPWAKE_SCRATCHPAD_DIR") {
+        return Ok(std::path::PathBuf::from(dir));
+    }
+    let cfg = crate::config::Config::load(crate::runtime::default_config_path())?;
+    let dir = cfg.scratchpad.directory;
+    if let Some(stripped) = dir.strip_prefix("~/") {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+        return Ok(std::path::PathBuf::from(home).join(stripped));
+    }
+    Ok(std::path::PathBuf::from(dir))
 }
