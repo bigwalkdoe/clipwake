@@ -120,3 +120,26 @@ pub struct StoreStats {
     pub scratchpad_count: usize,
     pub memory_bytes: u64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ClipboardEvent {
+    pub source_app: String,
+    pub window_title: String,
+    pub mime_type: String,
+    pub content: Option<String>,
+    pub concealed: bool,
+    pub incognito: bool,
+}
+
+impl ClipboardEvent {
+    pub fn text(source_app: &str, window_title: &str, content: &str) -> Self {
+        Self {
+            source_app: source_app.to_string(),
+            window_title: window_title.to_string(),
+            mime_type: "text/plain".to_string(),
+            content: Some(content.to_string()),
+            concealed: false,
+            incognito: false,
+        }
+    }
+}
