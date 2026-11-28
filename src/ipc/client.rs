@@ -42,3 +42,20 @@ pub async fn status(socket: &Path) -> Result<StatusResponse> {
 pub async fn clear(socket: &Path, scope: crate::model::ClearScope) -> Result<serde_json::Value> {
     send_request(socket, &IpcRequest::Clear { scope }).await
 }
+
+pub async fn inject_test_clipboard(
+    socket: &Path,
+    source_app: &str,
+    window_title: &str,
+    content: &str,
+) -> Result<serde_json::Value> {
+    send_request(
+        socket,
+        &IpcRequest::InjectTestClipboard {
+            source_app: source_app.to_string(),
+            window_title: window_title.to_string(),
+            content: content.to_string(),
+        },
+    )
+    .await
+}

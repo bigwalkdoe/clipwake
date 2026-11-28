@@ -1,13 +1,11 @@
 use crate::adapters::{self, AdapterEvent};
 use crate::config::Config;
-use crate::model::{AdapterCapabilities, ClipboardItem, ClearScope, SourceType, StoreStats, WindowEvent};
+use crate::model::{AdapterCapabilities, ClipboardItem, ClearScope, WindowEvent};
 use crate::privacy::PrivacyPipeline;
-use crate::scratchpad::ScratchpadManager;
 use crate::store::sqlite::SqliteStore;
 use anyhow::Result;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc;
 
 pub struct DaemonState {
     pub store: SqliteStore,

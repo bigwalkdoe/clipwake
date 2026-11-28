@@ -24,6 +24,8 @@ pub enum IpcRequest {
     SearchContext { query: String, source_type: crate::model::SourceType, since_minutes: u64 },
     WriteScratchpad { name: String, content: String },
     Now,
+    /// Test-only event injection; gated by CLIPWAKE_ALLOW_TEST_INJECT=1.
+    InjectTestClipboard { source_app: String, window_title: String, content: String },
     #[serde(other)]
     Unknown,
 }

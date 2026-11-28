@@ -1,6 +1,5 @@
 use crate::daemon::DaemonState;
-use crate::ipc::{IpcRequest, IpcResponse, OkResponse, ErrResponse};
-use crate::model::{ClearScope, SourceType};
+use crate::ipc::{IpcRequest, OkResponse, ErrResponse};
 use anyhow::Result;
 use std::path::Path;
 use std::sync::Arc;
@@ -109,6 +108,14 @@ async fn dispatch(state: &Arc<DaemonState>, line: &str) -> serde_json::Value {
                 "now": chrono::Utc::now().to_rfc3339(),
                 "status": state.status(),
             }))
+        }
+        IpcRequest::InjectTestClipboard { source_app, window_title, content } => {
+            if std::env::var("CLIPWAKE_ALLOW_TEST_INJECT").as_deref() != Ok("1") {
+                return err("test injection disabled; set CLIPWAKE_ALLOW_TEST_INJECT=1".to_string());
+            }
+            let ev = crate::model::ClipboardEvent::text(&source_app, &window_title, &content);
+            state.ingest_event(crate::adapters::AdapterEvent::Clipboard(ev));
+            ok(serde_json::json!({"injected": true}))
         }
         IpcRequest::Unknown => err("unknown command".to_string()),
     }

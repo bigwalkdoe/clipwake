@@ -11,6 +11,8 @@ pub struct TestDaemon {
 }
 
 pub async fn start_test_daemon() -> TestDaemon {
+    // Safety: test-only; process-global but acceptable for isolated test harness.
+    unsafe { std::env::set_var("CLIPWAKE_ALLOW_TEST_INJECT", "1") };
     let dir = tempfile::tempdir().expect("tempdir");
     let socket = dir.path().join("clipwake.sock");
     let db = dir.path().join("clipwake.db");
