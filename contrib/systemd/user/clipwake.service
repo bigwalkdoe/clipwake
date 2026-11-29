@@ -1,0 +1,15 @@
+[Unit]
+Description=ClipWake local context daemon
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=%h/.cargo/bin/cw daemon
+Restart=on-failure
+RestartSec=2
+Environment=RUST_LOG=info
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

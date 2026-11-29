@@ -42,3 +42,8 @@ ulid = "1"
 assert_cmd = "2"
 predicates = "3"
 tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true
