@@ -103,6 +103,19 @@ async fn dispatch(state: &Arc<DaemonState>, line: &str) -> serde_json::Value {
                 Err(e) => err(e.to_string()),
             }
         }
+        IpcRequest::GetScratchpad { name } => {
+            if !crate::scratchpad::is_valid_pad_name(&name) {
+                return err("invalid scratchpad name".to_string());
+            }
+            match state.store.get_scratchpad(&name) {
+                Ok(pad) => ok(pad),
+                Err(e) => err(e.to_string()),
+            }
+        }
+        IpcRequest::ListScratchpads => match state.store.list_scratchpads() {
+            Ok(pads) => ok(pads),
+            Err(e) => err(e.to_string()),
+        },
         IpcRequest::Now => {
             ok(serde_json::json!({
                 "now": chrono::Utc::now().to_rfc3339(),

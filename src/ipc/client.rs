@@ -59,3 +59,67 @@ pub async fn inject_test_clipboard(
     )
     .await
 }
+
+pub async fn write_scratchpad(socket: &Path, name: &str, content: &str) -> Result<serde_json::Value> {
+    send_request(
+        socket,
+        &IpcRequest::WriteScratchpad {
+            name: name.to_string(),
+            content: content.to_string(),
+        },
+    )
+    .await
+}
+
+pub async fn get_scratchpad(socket: &Path, name: &str) -> Result<Option<crate::model::Scratchpad>> {
+    send_request(
+        socket,
+        &IpcRequest::GetScratchpad {
+            name: name.to_string(),
+        },
+    )
+    .await
+}
+
+pub async fn list_scratchpads(socket: &Path) -> Result<Vec<crate::model::Scratchpad>> {
+    send_request(socket, &IpcRequest::ListScratchpads).await
+}
+
+pub async fn recent_clipboard(socket: &Path, limit: usize) -> Result<Vec<crate::model::ClipboardItem>> {
+    send_request(socket, &IpcRequest::RecentClipboard { limit }).await
+}
+
+pub async fn recent_windows(socket: &Path, limit: usize) -> Result<Vec<crate::model::WindowEvent>> {
+    send_request(socket, &IpcRequest::RecentWindows { limit }).await
+}
+
+pub async fn get_clipboard_item(socket: &Path, id: &str) -> Result<Option<crate::model::ClipboardItem>> {
+    send_request(
+        socket,
+        &IpcRequest::GetClipboardItem {
+            id: id.to_string(),
+        },
+    )
+    .await
+}
+
+pub async fn search_context(
+    socket: &Path,
+    query: &str,
+    source_type: crate::model::SourceType,
+    since_minutes: u64,
+) -> Result<Vec<crate::model::SearchHit>> {
+    send_request(
+        socket,
+        &IpcRequest::SearchContext {
+            query: query.to_string(),
+            source_type,
+            since_minutes,
+        },
+    )
+    .await
+}
+
+pub async fn now(socket: &Path) -> Result<serde_json::Value> {
+    send_request(socket, &IpcRequest::Now).await
+}

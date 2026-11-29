@@ -52,7 +52,7 @@ pub struct ClearArgs {
 pub async fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
         Command::Daemon => run_daemon().await,
-        Command::Mcp => anyhow::bail!("MCP bridge not implemented in Milestone 1; planned for Milestone 2"),
+        Command::Mcp => crate::mcp::run_stdio(socket_path()).await,
         Command::Status => run_status().await,
         Command::Pad(PadArgs { command }) => match command {
             PadCommand::Push { name } => push_pad(&name),
