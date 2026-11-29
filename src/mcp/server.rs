@@ -1,8 +1,12 @@
 use anyhow::Result;
 use rmcp::{
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{CallToolResult, ContentBlock, ServerCapabilities, ServerConfig},
-    schemars, tool, tool_handler, tool_router, ErrorData, ServerHandler, ServiceExt,
+    model::{
+        CallToolResult, ContentBlock, ListResourcesResult, ListResourceTemplatesResult,
+        PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResult,
+        Resource, ResourceContents, ResourceTemplate, ServerCapabilities, ServerConfig,
+    },
+    schemars, tool, tool_handler, tool_router, ErrorData, RoleServer, ServerHandler, ServiceExt,
 };
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -75,6 +79,10 @@ fn parse_clear_scope(s: Option<&str>) -> std::result::Result<crate::model::Clear
     }
 }
 
+fn resource_text(uri: &str, text: String) -> ReadResourceResult {
+    ReadResourceResult::new(vec![ResourceContents::text(text, uri)])
+}
+
 #[tool_router]
 impl ClipwakeMcp {
     #[tool(description = "Search recent ClipWake context across clipboard, windows, and scratchpads.")]
@@ -84,9 +92,14 @@ impl ClipwakeMcp {
     ) -> std::result::Result<CallToolResult, ErrorData> {
         let source_type = parse_source_type(args.source_type.as_deref());
         let since_minutes = args.since_minutes.unwrap_or(24 * 60);
-        let hits = crate::ipc::client::search_context(self.socket(), &args.query, source_type, since_minutes)
-            .await
-            .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+        let hits = crate::ipc::client::search_context(
+            self.socket(),
+            &args.query,
+            source_type,
+            since_minutes,
+        )
+        .await
+        .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
         let text = serde_json::to_string_pretty(&hits)
             .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
         Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
@@ -101,9 +114,7 @@ impl ClipwakeMcp {
             .await
             .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
         let value = match item {
-            Some(mut item) => {
-                // Option A: metadata always; bytes_available/image_base64 only when in-memory cache has bytes.
-                // M1/M2 currently have no image byte cache, so report bytes_available=false for images.
+            Some(item) => {
                 let mut obj = serde_json::to_value(&item)
                     .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
                 if item.mime_type.starts_with("image/") {
@@ -159,7 +170,91 @@ impl ServerHandler for ClipwakeMcp {
                 .enable_resources()
                 .build(),
         )
-        .with_instructions("ClipWake MCP bridge - search and manage recent local clipboard, window, and scratchpad context.")
+        .with_instructions(
+            "ClipWake MCP bridge - search and manage recent local clipboard, window, and scratchpad context.",
+        )
+    }
+
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: rmcp::service::RequestContext<RoleServer>,
+    ) -> std::result::Result<ListResourcesResult, ErrorData> {
+        let mut resources = vec![
+            Resource::new("clipwake://now", "now")
+                .with_description("Current ClipWake context snapshot")
+                .with_mime_type("application/json"),
+            Resource::new("clipwake://clipboard/recent", "clipboard_recent")
+                .with_description("Recent clipboard items")
+                .with_mime_type("application/json"),
+            Resource::new("clipwake://windows/trail", "windows_trail")
+                .with_description("Recent window focus trail")
+                .with_mime_type("application/json"),
+        ];
+        if let Ok(pads) = crate::ipc::client::list_scratchpads(self.socket()).await {
+            for pad in pads {
+                resources.push(
+                    Resource::new(format!("clipwake://scratchpad/{}", pad.name), pad.name.clone())
+                        .with_description("Named ClipWake scratchpad")
+                        .with_mime_type("text/plain"),
+                );
+            }
+        }
+        Ok(ListResourcesResult::with_all_items(resources))
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: rmcp::service::RequestContext<RoleServer>,
+    ) -> std::result::Result<ListResourceTemplatesResult, ErrorData> {
+        Ok(ListResourceTemplatesResult::with_all_items(vec![
+            ResourceTemplate::new("clipwake://scratchpad/{name}", "scratchpad")
+                .with_description("Read a named ClipWake scratchpad")
+                .with_mime_type("text/plain"),
+        ]))
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: rmcp::service::RequestContext<RoleServer>,
+    ) -> std::result::Result<rmcp::model::ReadResourceResponse, ErrorData> {
+        let uri = request.uri.as_str();
+        let result = read_resource_uri(self.socket(), uri)
+            .await
+            .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+        Ok(result.into())
+    }
+}
+
+async fn read_resource_uri(
+    socket: &std::path::Path,
+    uri: &str,
+) -> Result<ReadResourceResult> {
+    match uri {
+        "clipwake://now" => {
+            let now = crate::ipc::client::now(socket).await?;
+            Ok(resource_text(uri, serde_json::to_string_pretty(&now)?))
+        }
+        "clipwake://clipboard/recent" => {
+            let items = crate::ipc::client::recent_clipboard(socket, 25).await?;
+            Ok(resource_text(uri, serde_json::to_string_pretty(&items)?))
+        }
+        "clipwake://windows/trail" => {
+            let items = crate::ipc::client::recent_windows(socket, 25).await?;
+            Ok(resource_text(uri, serde_json::to_string_pretty(&items)?))
+        }
+        _ if uri.starts_with("clipwake://scratchpad/") => {
+            let name = uri.trim_start_matches("clipwake://scratchpad/");
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+                anyhow::bail!("invalid scratchpad name in resource URI: {uri}");
+            }
+            let pad = crate::ipc::client::get_scratchpad(socket, name).await?;
+            let text = pad.map(|p| p.content).unwrap_or_default();
+            Ok(resource_text(uri, text))
+        }
+        _ => anyhow::bail!("unknown resource URI: {uri}"),
     }
 }
 
@@ -188,4 +283,18 @@ pub async fn call_search_context(
     )
     .await?;
     Ok(serde_json::to_value(hits)?)
+}
+
+pub async fn read_resource_text(socket: &std::path::Path, uri: &str) -> Result<String> {
+    let result = read_resource_uri(socket, uri).await?;
+    let text = result
+        .contents
+        .into_iter()
+        .filter_map(|c| match c {
+            ResourceContents::TextResourceContents { text, .. } => Some(text),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    Ok(text)
 }

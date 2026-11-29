@@ -16,3 +16,19 @@ async fn mcp_tools_map_to_ipc() {
         .unwrap();
     assert!(result.to_string().contains("hello"));
 }
+
+#[tokio::test]
+async fn mcp_resources_expose_context() {
+    let rt = clipwake::testutil::start_test_daemon().await;
+    clipwake::ipc::client::inject_test_clipboard(&rt.socket, "app", "win", "resource text")
+        .await
+        .unwrap();
+    let now = clipwake::mcp::server::read_resource_text(&rt.socket, "clipwake://now")
+        .await
+        .unwrap();
+    assert!(now.contains("clipboard_count") || now.contains("now"));
+    let recent = clipwake::mcp::server::read_resource_text(&rt.socket, "clipwake://clipboard/recent")
+        .await
+        .unwrap();
+    assert!(recent.contains("resource text"));
+}
