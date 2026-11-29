@@ -298,3 +298,29 @@ pub async fn read_resource_text(socket: &std::path::Path, uri: &str) -> Result<S
         .join("\n");
     Ok(text)
 }
+
+pub async fn call_write_scratchpad(
+    socket: &std::path::Path,
+    name: &str,
+    content: &str,
+) -> Result<serde_json::Value> {
+    let res = crate::ipc::client::write_scratchpad(socket, name, content).await?;
+    Ok(serde_json::to_value(res)?)
+}
+
+pub async fn call_clear_context(
+    socket: &std::path::Path,
+    scope: &str,
+) -> Result<serde_json::Value> {
+    let scope = parse_clear_scope(Some(scope)).map_err(|e| anyhow::anyhow!(e))?;
+    let res = crate::ipc::client::clear(socket, scope).await?;
+    Ok(serde_json::to_value(res)?)
+}
+
+pub async fn call_get_clipboard_item(
+    socket: &std::path::Path,
+    id: &str,
+) -> Result<serde_json::Value> {
+    let item = crate::ipc::client::get_clipboard_item(socket, id).await?;
+    Ok(serde_json::to_value(item)?)
+}

@@ -2,9 +2,9 @@
 
 ClipWake (`clipwake` / `cw`) is a local-first Linux daemon that captures clipboard, window-focus, and scratchpad context for MCP clients.
 
-Milestone 1 targets KDE Plasma on Linux, with a common adapter interface and best-effort generic Wayland/X11 capability reporting.
+Milestone 1 targets KDE Plasma on Linux, with a common adapter interface and best-effort generic Wayland/X11 capability reporting. Milestone 2 adds the MCP stdio bridge over the local daemon socket.
 
-## Status (Milestone 1)
+## Status
 
 - KDE Plasma-first clipboard/focus adapters behind a common interface
 - Generic Wayland/X11 best-effort stubs with capability reporting
@@ -12,7 +12,7 @@ Milestone 1 targets KDE Plasma on Linux, with a common adapter interface and bes
 - Privacy pipeline: denylist, secret redaction/mask/drop, size limits
 - Scratchpad markdown files with watcher/indexing
 - UDS IPC + CLI: `cw daemon`, `cw status`, `cw clear`, `cw pad push`
-- MCP bridge (`cw mcp`) planned for Milestone 2
+- MCP stdio bridge: `cw mcp` over `$XDG_RUNTIME_DIR/clipwake.sock` with tools/resources for clipboard, windows, and scratchpads
 
 ## Commands
 
@@ -24,7 +24,7 @@ cw clear --windows        # clear window events (requires daemon)
 cw clear --scratchpads    # clear scratchpad index entries (requires daemon)
 cw clear                  # clear all (requires daemon)
 cw pad push <name>        # write stdin to scratchpad markdown file
-cw mcp                    # planned for Milestone 2
+cw mcp                    # start stdio MCP bridge (requires daemon)
 ```
 
 When the daemon is not running, `status`/`clear`/`mcp` return an actionable error telling you to start `cw daemon`. `cw pad push` is file-based and can work without the daemon.
@@ -74,10 +74,16 @@ cargo test -q
 cargo run -- --help
 ```
 
+## MCP
+
+See [`docs/mcp-host-config.md`](docs/mcp-host-config.md) for host configuration and tool/resource details.
+
 ## Docs
 
 - Design: `docs/superpowers/specs/2026-11-29-clipwake-design.md`
+- MCP host config: `docs/mcp-host-config.md`
 - Milestone 1 plan: `docs/superpowers/plans/2026-11-29-clipwake-m1.md`
+- Milestone 2 plan: `docs/superpowers/plans/2026-11-29-clipwake-m2.md`
 
 ## License
 
