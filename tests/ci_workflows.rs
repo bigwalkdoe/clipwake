@@ -16,3 +16,17 @@ fn ci_workflow_has_required_checks() {
     assert!(content.contains("cargo test -q"));
     assert!(content.contains("components: rustfmt, clippy") || content.contains("rustfmt") && content.contains("clippy"));
 }
+
+#[test]
+fn release_workflow_packages_expected_artifacts() {
+    let path = repo_root().join(".github/workflows/release.yml");
+    let content = std::fs::read_to_string(&path).expect("release workflow should exist");
+    assert!(content.contains("tags:"));
+    assert!(content.contains("v*"));
+    assert!(content.contains("cargo build --release"));
+    assert!(content.contains("clipwake-${{ github.ref_name }}-linux-x86_64.tar.gz"));
+    assert!(content.contains("sha256sum"));
+    assert!(content.contains("softprops/action-gh-release"));
+    assert!(content.contains("cw"));
+    assert!(content.contains("clipwake"));
+}
