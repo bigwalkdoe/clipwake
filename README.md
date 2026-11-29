@@ -67,6 +67,14 @@ redaction_action = "mask" # or "drop"
 - Clipboard content can be masked or dropped based on privacy rules.
 - Image bytes are not persisted in SQLite; image handling follows the Milestone 1 design (metadata/cache behavior as implemented).
 
+## Install
+
+```bash
+cargo install --path .
+```
+
+See [`docs/releasing.md`](docs/releasing.md) for release checks.
+
 ## Development
 
 ```bash
@@ -87,6 +95,7 @@ A systemd user unit template is provided at `contrib/systemd/user/clipwake.servi
 - Design: `docs/superpowers/specs/2026-11-29-clipwake-design.md`
 - MCP host config: `docs/mcp-host-config.md`
 - Linux service: `docs/linux-service.md`
+- Releasing: `docs/releasing.md`
 - Milestone 1 plan: `docs/superpowers/plans/2026-11-29-clipwake-m1.md`
 - Milestone 2 plan: `docs/superpowers/plans/2026-11-29-clipwake-m2.md`
 
