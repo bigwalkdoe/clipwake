@@ -14,7 +14,10 @@ fn ci_workflow_has_required_checks() {
     assert!(content.contains("cargo fmt --check"));
     assert!(content.contains("cargo clippy --all-targets -- -D warnings"));
     assert!(content.contains("cargo test -q"));
-    assert!(content.contains("components: rustfmt, clippy") || content.contains("rustfmt") && content.contains("clippy"));
+    assert!(
+        content.contains("components: rustfmt, clippy")
+            || content.contains("rustfmt") && content.contains("clippy")
+    );
 }
 
 #[test]
