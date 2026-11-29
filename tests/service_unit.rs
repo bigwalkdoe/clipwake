@@ -12,3 +12,11 @@ fn systemd_user_unit_exists() {
     assert!(content.contains("cw daemon"));
     assert!(content.contains("WantedBy=default.target"));
 }
+
+#[test]
+fn systemd_user_unit_has_hardening() {
+    let path = repo_root().join("contrib/systemd/user/clipwake.service");
+    let content = std::fs::read_to_string(&path).expect("service unit should exist");
+    assert!(content.contains("NoNewPrivileges=yes"));
+    assert!(content.contains("PrivateTmp=yes"));
+}

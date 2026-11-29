@@ -37,4 +37,4 @@ journalctl --user -u clipwake.service -f
 
 - ClipWake is local-only and uses a user-owned Unix domain socket under `$XDG_RUNTIME_DIR`.
 - The service runs as your user; do not install it as a system-wide root service.
-- Review and adjust hardening directives if your environment uses non-standard XDG paths.
+- The template includes basic hardening (`NoNewPrivileges=yes`, `PrivateTmp=yes`). Review and adjust directives if your environment uses non-standard XDG paths.

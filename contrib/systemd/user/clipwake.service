@@ -8,6 +8,8 @@ ExecStart=%h/.cargo/bin/cw daemon
 Restart=on-failure
 RestartSec=2
 Environment=RUST_LOG=info
+NoNewPrivileges=yes
+PrivateTmp=yes
 
 [Install]
 WantedBy=default.target
