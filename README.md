@@ -78,10 +78,15 @@ cargo run -- --help
 
 See [`docs/mcp-host-config.md`](docs/mcp-host-config.md) for host configuration and tool/resource details.
 
+## Linux Service
+
+A systemd user unit template is provided at `contrib/systemd/user/clipwake.service`. See [`docs/linux-service.md`](docs/linux-service.md) for installation and hardening notes.
+
 ## Docs
 
 - Design: `docs/superpowers/specs/2026-11-29-clipwake-design.md`
 - MCP host config: `docs/mcp-host-config.md`
+- Linux service: `docs/linux-service.md`
 - Milestone 1 plan: `docs/superpowers/plans/2026-11-29-clipwake-m1.md`
 - Milestone 2 plan: `docs/superpowers/plans/2026-11-29-clipwake-m2.md`
 
