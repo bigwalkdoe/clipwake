@@ -38,3 +38,14 @@ async fn smoke_daemon_status_and_clear() {
     let status2 = clipwake::ipc::client::status(&rt.socket).await.unwrap();
     assert_eq!(status2.store.clipboard_count, 0);
 }
+
+#[test]
+fn mcp_command_reports_missing_daemon() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cmd = assert_cmd::Command::cargo_bin("cw").unwrap();
+    cmd.env("CLIPWAKE_SOCKET", dir.path().join("missing.sock"))
+        .arg("mcp")
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("cw daemon"));
+}
